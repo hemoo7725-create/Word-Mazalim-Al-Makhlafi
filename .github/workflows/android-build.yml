@@ -51,43 +51,30 @@ jobs:
           root = Path("WordAlMakhlafi_New")
           settings = next((root / name for name in ("settings.gradle.kts", "settings.gradle") if (root / name).exists()), None)
           if settings is None:
-              raise SystemExit("Neither settings.gradle.kts nor settings.gradle exists")
+              raise SystemExit("Gradle settings file not found")
 
-          lines = settings.read_text().splitlines()
-          if any("jitpack.io" in line for line in lines):
-              print("JitPack is already configured")
+          text = settings.read_text()
+          # Remove any JitPack entry previously injected into the wrong block.
+          text = "\\n".join(line for line in text.splitlines() if "jitpack.io" not in line)
+
+          marker = "dependencyResolutionManagement"
+          pos = text.find(marker)
+          if pos < 0:
+              raise SystemExit("dependencyResolutionManagement block not found")
+
+          before, dependency = text[:pos], text[pos:]
+          pattern = r"repositories\\s*\\{\\s*google\\(\\);\\s*mavenCentral\\(\\)\\s*\\}"
+          if settings.suffix == ".kts":
+              block = 'repositories {\\n        google()\\n        mavenCentral()\\n        maven { url = uri("https://jitpack.io") }\\n    }'
           else:
-              repo_line = next((i for i, line in enumerate(lines) if re.search(r"\brepositories\s*\{", line)), None)
-              if repo_line is None:
-                  if settings.suffix == ".kts":
-                      lines.extend([
-                          "",
-                          "dependencyResolutionManagement {",
-                          "    repositories {",
-                          '        maven { url = uri("https://jitpack.io") }',
-                          "    }",
-                          "}",
-                      ])
-                  else:
-                      lines.extend([
-                          "",
-                          "dependencyResolutionManagement {",
-                          "    repositories {",
-                          '        maven { url "https://jitpack.io" }',
-                          "    }",
-                          "}",
-                      ])
-              else:
-                  indent = re.match(r"\s*", lines[repo_line]).group(0) + "    "
-                  if settings.suffix == ".kts":
-                      entry = indent + 'maven { url = uri("https://jitpack.io") }'
-                  else:
-                      entry = indent + 'maven { url "https://jitpack.io" }'
-                  lines.insert(repo_line + 1, entry)
+              block = 'repositories {\\n        google()\\n        mavenCentral()\\n        maven { url "https://jitpack.io" }\\n    }'
 
-              settings.write_text("\n".join(lines) + "\n")
+          dependency, count = re.subn(pattern, block, dependency, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate the dependencyResolutionManagement repositories block; refusing to guess")
 
-          print("Final settings file:")
+          settings.write_text(before + dependency)
+          print("Corrected Gradle settings:")
           print(settings.read_text())
           PY
 
