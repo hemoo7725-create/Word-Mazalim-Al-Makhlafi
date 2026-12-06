@@ -31,7 +31,7 @@ jobs:
 
       - name: Extract project source
         run: |
-          unzip -o Word-Al-Makhlafi-New-Project-Source.zip
+          unzip -o Word-Mazalim-Download.zip
           test -d WordAlMakhlafi_New
           echo "PROJECT_DIR=$GITHUB_WORKSPACE/WordAlMakhlafi_New" >> "$GITHUB_ENV"
 
