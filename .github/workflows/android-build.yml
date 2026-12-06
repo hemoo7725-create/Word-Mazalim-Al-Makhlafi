@@ -57,7 +57,7 @@ jobs:
           if any("jitpack.io" in line for line in lines):
               print("JitPack is already configured")
           else:
-              repo_line = next((i for i, line in enumerate(lines) if re.search(r"\\brepositories\\s*\\{", line)), None)
+              repo_line = next((i for i, line in enumerate(lines) if re.search(r"\brepositories\s*\{", line)), None)
               if repo_line is None:
                   if settings.suffix == ".kts":
                       lines.extend([
@@ -78,14 +78,14 @@ jobs:
                           "}",
                       ])
               else:
-                  indent = re.match(r"\\s*", lines[repo_line]).group(0) + "    "
+                  indent = re.match(r"\s*", lines[repo_line]).group(0) + "    "
                   if settings.suffix == ".kts":
                       entry = indent + 'maven { url = uri("https://jitpack.io") }'
                   else:
                       entry = indent + 'maven { url "https://jitpack.io" }'
                   lines.insert(repo_line + 1, entry)
 
-              settings.write_text("\\n".join(lines) + "\\n")
+              settings.write_text("\n".join(lines) + "\n")
 
           print("Final settings file:")
           print(settings.read_text())
