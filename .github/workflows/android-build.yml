@@ -42,6 +42,33 @@ jobs:
           unzip -o Word-Mazalim-Download.zip
           test -d WordAlMakhlafi_New
 
+      - name: Add JitPack repository for Tesseract OCR
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("WordAlMakhlafi_New")
+          candidates = [root / "settings.gradle", root / "settings.gradle.kts"]
+          settings = next((p for p in candidates if p.exists()), None)
+          if settings:
+              source = settings.read_text()
+              if "https://jitpack.io" not in source:
+                  pattern = r"(dependencyResolutionManagement\\s*\\{.*?repositories\\s*\\{.*?)(mavenCentral\\(\\))"
+                  updated, count = re.subn(pattern, r"\\1maven { url 'https://jitpack.io' }\\n            \\2", source, count=1, flags=re.S)
+                  if count == 0:
+                      raise SystemExit("Could not locate dependencyResolutionManagement repositories in settings.gradle")
+                  settings.write_text(updated)
+          else:
+              build = root / "build.gradle"
+              if not build.exists():
+                  build = root / "build.gradle.kts"
+              source = build.read_text()
+              if "https://jitpack.io" not in source:
+                  source += "\\nallprojects { repositories { maven { url 'https://jitpack.io' } } }\\n"
+                  build.write_text(source)
+          print("JitPack repository configured for app dependencies")
+          PY
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
         working-directory: WordAlMakhlafi_New
