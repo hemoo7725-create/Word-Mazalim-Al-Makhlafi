@@ -157,6 +157,71 @@ jobs:
           print(verify)
           PY
 
+      - name: Align Java and Kotlin JVM targets to 17
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("WordAlMakhlafi_New")
+          candidates = [
+              p for p in root.rglob("build.gradle.kts")
+              if p.parent.name == "app"
+          ] + [
+              p for p in root.rglob("build.gradle")
+              if p.parent.name == "app"
+          ]
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one app/build.gradle(.kts), found: {candidates}")
+
+          gradle_file = candidates[0]
+          source = gradle_file.read_text()
+          if "CI_JVM_TARGET_17_ALIGNMENT" in source:
+              print(f"JVM target alignment already present in {gradle_file}")
+          else:
+              if gradle_file.suffix == ".kts":
+                  block = '''
+
+          // CI_JVM_TARGET_17_ALIGNMENT
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+
+          tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          '''
+              else:
+                  block = '''
+
+          // CI_JVM_TARGET_17_ALIGNMENT
+          android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          '''
+              gradle_file.write_text(source.rstrip() + "\n" + block)
+
+          verify = gradle_file.read_text()
+          required = ["CI_JVM_TARGET_17_ALIGNMENT", "VERSION_17", 'jvmTarget']
+          missing = [item for item in required if item not in verify]
+          if missing:
+              raise SystemExit(f"JVM target verification failed in {gradle_file}: missing {missing}")
+          print(f"Verified Java and Kotlin JVM target 17 in {gradle_file}")
+          PY
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
         working-directory: WordAlMakhlafi_New
