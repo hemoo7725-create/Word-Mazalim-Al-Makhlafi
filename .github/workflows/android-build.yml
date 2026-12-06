@@ -49,28 +49,45 @@ jobs:
           import re
 
           root = Path("WordAlMakhlafi_New")
-          settings = next((root / name for name in ("settings.gradle", "settings.gradle.kts") if (root / name).exists()), None)
+          settings = next((root / name for name in ("settings.gradle.kts", "settings.gradle") if (root / name).exists()), None)
           if settings is None:
-              settings = root / "settings.gradle"
-              settings.write_text("")
+              raise SystemExit("Neither settings.gradle.kts nor settings.gradle exists")
 
-          source = settings.read_text()
-          if "https://jitpack.io" not in source:
-              marker = re.search(r"dependencyResolutionManagement\s*\{", source)
-              if marker:
-                  repo = re.search(r"repositories\s*\{", source[marker.end():])
-                  if repo:
-                      pos = marker.end() + repo.end()
-                      source = source[:pos] + '\n        maven { url = uri("https://jitpack.io") }' + source[pos:]
+          lines = settings.read_text().splitlines()
+          if any("jitpack.io" in line for line in lines):
+              print("JitPack is already configured")
+          else:
+              repo_line = next((i for i, line in enumerate(lines) if re.search(r"\\brepositories\\s*\\{", line)), None)
+              if repo_line is None:
+                  if settings.suffix == ".kts":
+                      lines.extend([
+                          "",
+                          "dependencyResolutionManagement {",
+                          "    repositories {",
+                          '        maven { url = uri("https://jitpack.io") }',
+                          "    }",
+                          "}",
+                      ])
                   else:
-                      pos = marker.end()
-                      source = source[:pos] + '\n    repositories { maven { url = uri("https://jitpack.io") } }' + source[pos:]
+                      lines.extend([
+                          "",
+                          "dependencyResolutionManagement {",
+                          "    repositories {",
+                          '        maven { url "https://jitpack.io" }',
+                          "    }",
+                          "}",
+                      ])
               else:
-                  block = '\ndependencyResolutionManagement {\n    repositories {\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n'
-                  source = source.rstrip() + block
-              settings.write_text(source)
+                  indent = re.match(r"\\s*", lines[repo_line]).group(0) + "    "
+                  if settings.suffix == ".kts":
+                      entry = indent + 'maven { url = uri("https://jitpack.io") }'
+                  else:
+                      entry = indent + 'maven { url "https://jitpack.io" }'
+                  lines.insert(repo_line + 1, entry)
 
-          print("Configured JitPack in dependency repositories:", settings)
+              settings.write_text("\\n".join(lines) + "\\n")
+
+          print("Final settings file:")
           print(settings.read_text())
           PY
 
