@@ -49,32 +49,105 @@ jobs:
           import re
 
           root = Path("WordAlMakhlafi_New")
-          settings = next((root / name for name in ("settings.gradle.kts", "settings.gradle") if (root / name).exists()), None)
+          settings = next((root / name for name in ("settings.gradle.kts", "settings.gradle") if (root / name).is_file()), None)
           if settings is None:
-              raise SystemExit("Gradle settings file not found")
+              raise SystemExit(f"Gradle settings file not found under {root}")
 
-          text = settings.read_text()
-          # Remove any JitPack entry previously injected into the wrong block.
-          text = "\n".join(line for line in text.splitlines() if "jitpack.io" not in line)
+          source = settings.read_text()
+          is_kotlin = settings.suffix == ".kts"
 
-          pos = text.find("dependencyResolutionManagement")
-          if pos < 0:
-              raise SystemExit("dependencyResolutionManagement block not found")
+          # Remove only stale JitPack declarations from earlier workflow attempts.
+          lines = [line for line in source.splitlines(keepends=True) if "jitpack.io" not in line]
+          source = "".join(lines)
 
-          before, dependency = text[:pos], text[pos:]
-          pattern = r"repositories\s*\{\s*google\(\);\s*mavenCentral\(\)\s*\}"
-          if settings.suffix == ".kts":
-              block = 'repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }'
+          def block_bounds(text, keyword, start=0, limit=None):
+              if limit is None:
+                  limit = len(text)
+              match = re.search(r"\\b" + re.escape(keyword) + r"\\s*\\{", text[start:limit])
+              if not match:
+                  return None
+              open_pos = start + match.end() - 1
+              depth = 0
+              i = open_pos
+              state = "code"
+              quote = None
+              while i < limit:
+                  ch = text[i]
+                  nxt = text[i:i+2]
+                  if state == "line_comment":
+                      if ch == "\\n":
+                          state = "code"
+                  elif state == "block_comment":
+                      if nxt == "*/":
+                          state = "code"
+                          i += 1
+                  elif state == "string":
+                      if ch == "\\\\":
+                          i += 1
+                      elif ch == quote:
+                          state = "code"
+                  elif state == "triple":
+                      if text[i:i+3] == quote * 3:
+                          state = "code"
+                          i += 2
+                  else:
+                      if nxt == "//":
+                          state = "line_comment"
+                          i += 1
+                      elif nxt == "/*":
+                          state = "block_comment"
+                          i += 1
+                      elif text[i:i+3] in ('"""', "'''"):
+                          quote = ch
+                          state = "triple"
+                          i += 2
+                      elif ch in ('"', "'"):
+                          quote = ch
+                          state = "string"
+                      elif ch == "{":
+                          depth += 1
+                      elif ch == "}":
+                          depth -= 1
+                          if depth == 0:
+                              return open_pos, i
+                  i += 1
+              raise SystemExit(f"Unbalanced braces while reading {keyword} block in {settings}")
+
+          drm = block_bounds(source, "dependencyResolutionManagement")
+          if drm is None:
+              raise SystemExit(f"dependencyResolutionManagement block not found in {settings}. Actual file:\\n{source}")
+
+          drm_open, drm_close = drm
+          repos = block_bounds(source, "repositories", drm_open + 1, drm_close)
+          if repos is None:
+              raise SystemExit(f"repositories block not found inside dependencyResolutionManagement in {settings}. Actual file:\\n{source}")
+
+          repos_open, repos_close = repos
+          indent_match = re.search(r"(?m)^([ \\t]*)repositories\\s*\\{", source[:repos_open+1])
+          base_indent = indent_match.group(1) if indent_match else "    "
+          entry_indent = base_indent + "    "
+          if is_kotlin:
+              entry = entry_indent + 'maven { url = uri("https://jitpack.io") }\\n'
           else:
-              block = 'repositories {\n        google()\n        mavenCentral()\n        maven { url "https://jitpack.io" }\n    }'
+              entry = entry_indent + 'maven { url "https://jitpack.io" }\\n'
 
-          dependency, count = re.subn(pattern, block, dependency, count=1)
-          if count != 1:
-              raise SystemExit("Could not locate the dependencyResolutionManagement repositories block; refusing to guess")
+          source = source[:repos_close] + entry + source[repos_close:]
+          settings.write_text(source)
 
-          settings.write_text(before + dependency)
-          print("Corrected Gradle settings:")
-          print(settings.read_text())
+          # Verify the declaration is inside the intended block and appears exactly once.
+          verify = settings.read_text()
+          verified_drm = block_bounds(verify, "dependencyResolutionManagement")
+          if verified_drm is None:
+              raise SystemExit("Post-write verification failed: dependencyResolutionManagement missing")
+          v_open, v_close = verified_drm
+          verified_repos = block_bounds(verify, "repositories", v_open + 1, v_close)
+          if verified_repos is None or "jitpack.io" not in verify[verified_repos[0]:verified_repos[1]]:
+              raise SystemExit("Post-write verification failed: JitPack is not inside dependencyResolutionManagement.repositories")
+          if verify.count("jitpack.io") != 1:
+              raise SystemExit("Post-write verification failed: expected exactly one JitPack declaration")
+
+          print(f"Verified JitPack repository in {settings}")
+          print(verify)
           PY
 
       - name: Build debug APK
