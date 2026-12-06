@@ -76,8 +76,7 @@ jobs:
                   ch = text[i]
                   nxt = text[i:i+2]
                   if state == "line_comment":
-                      if ch == "
-":
+                      if ch == "\n":
                           state = "code"
                   elif state == "block_comment":
                       if nxt == "*/":
@@ -117,12 +116,12 @@ jobs:
 
           drm = block_bounds(source, "dependencyResolutionManagement")
           if drm is None:
-              raise SystemExit(f"dependencyResolutionManagement block not found in {settings}. Actual file:\\n{source}")
+              raise SystemExit(f"dependencyResolutionManagement block not found in {settings}. Actual file:\n{source}")
 
           drm_open, drm_close = drm
           repos = block_bounds(source, "repositories", drm_open + 1, drm_close)
           if repos is None:
-              raise SystemExit(f"repositories block not found inside dependencyResolutionManagement in {settings}. Actual file:\\n{source}")
+              raise SystemExit(f"repositories block not found inside dependencyResolutionManagement in {settings}. Actual file:\n{source}")
 
           repos_open, repos_close = repos
           existing_body = source[repos_open + 1:repos_close].strip()
@@ -134,14 +133,11 @@ jobs:
           # Rebuild this one block with explicit line boundaries. This handles both
           # inline and multiline repositories blocks without joining DSL statements.
           body_lines = [line.rstrip() for line in existing_body.splitlines() if line.strip()]
-          body = "
-".join("        " + line.strip() for line in body_lines)
+          body = "\n".join("        " + line.strip() for line in body_lines)
           if body:
-              body += "
-"
+              body += "\n"
           body += "        " + jitpack
-          rebuilt = "
-" + body + "\\n    "
+          rebuilt = "\n" + body + "\n    "
           source = source[:repos_open + 1] + rebuilt + source[repos_close:]
           settings.write_text(source)
 
