@@ -62,10 +62,11 @@ jobs:
           source = gradle_file.read_text()
           coordinate = "com.tom-roush:pdfbox-android:2.0.27.0"
           if coordinate not in source:
+              nl = chr(10)
               if gradle_file.suffix == ".kts":
-                  declaration = '\\n\\ndependencies {\\n    implementation("' + coordinate + '")\\n}\\n'
+                  declaration = nl * 2 + 'dependencies {' + nl + '    implementation("' + coordinate + '")' + nl + '}' + nl
               else:
-                  declaration = "\\n\\ndependencies {\\n    implementation '" + coordinate + "'\\n}\\n"
+                  declaration = nl * 2 + 'dependencies {' + nl + "    implementation '" + coordinate + "'" + nl + '}' + nl
               gradle_file.write_text(source.rstrip() + declaration)
 
           verify = gradle_file.read_text()
