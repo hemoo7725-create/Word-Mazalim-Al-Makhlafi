@@ -123,13 +123,12 @@ jobs:
               raise SystemExit(f"repositories block not found inside dependencyResolutionManagement in {settings}. Actual file:\\n{source}")
 
           repos_open, repos_close = repos
-          indent_match = re.search(r"(?m)^([ \\t]*)repositories\\s*\\{", source[:repos_open+1])
-          base_indent = indent_match.group(1) if indent_match else "    "
+          base_indent = "    "
           entry_indent = base_indent + "    "
           if is_kotlin:
               entry = entry_indent + 'maven { url = uri("https://jitpack.io") }\n'
           else:
-              entry = entry_indent + 'maven { url "https://jitpack.io" }\\n'
+              entry = entry_indent + 'maven { url "https://jitpack.io" }' + chr(10)
 
           source = source[:repos_close] + entry + source[repos_close:]
           settings.write_text(source)
