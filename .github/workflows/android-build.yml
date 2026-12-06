@@ -63,7 +63,7 @@ jobs:
           def block_bounds(text, keyword, start=0, limit=None):
               if limit is None:
                   limit = len(text)
-              match = re.search(r"\\b" + re.escape(keyword) + r"\\s*\\{", text[start:limit])
+              match = re.search(r"\b" + re.escape(keyword) + r"\s*\{", text[start:limit])
               if not match:
                   return None
               open_pos = start + match.end() - 1
@@ -75,14 +75,14 @@ jobs:
                   ch = text[i]
                   nxt = text[i:i+2]
                   if state == "line_comment":
-                      if ch == "\\n":
+                      if ch == "\n":
                           state = "code"
                   elif state == "block_comment":
                       if nxt == "*/":
                           state = "code"
                           i += 1
                   elif state == "string":
-                      if ch == "\\\\":
+                      if ch == "\\\":
                           i += 1
                       elif ch == quote:
                           state = "code"
