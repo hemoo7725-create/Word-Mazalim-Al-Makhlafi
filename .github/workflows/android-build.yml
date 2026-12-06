@@ -55,19 +55,18 @@ jobs:
 
           text = settings.read_text()
           # Remove any JitPack entry previously injected into the wrong block.
-          text = "\\n".join(line for line in text.splitlines() if "jitpack.io" not in line)
+          text = "\n".join(line for line in text.splitlines() if "jitpack.io" not in line)
 
-          marker = "dependencyResolutionManagement"
-          pos = text.find(marker)
+          pos = text.find("dependencyResolutionManagement")
           if pos < 0:
               raise SystemExit("dependencyResolutionManagement block not found")
 
           before, dependency = text[:pos], text[pos:]
-          pattern = r"repositories\\s*\\{\\s*google\\(\\);\\s*mavenCentral\\(\\)\\s*\\}"
+          pattern = r"repositories\s*\{\s*google\(\);\s*mavenCentral\(\)\s*\}"
           if settings.suffix == ".kts":
-              block = 'repositories {\\n        google()\\n        mavenCentral()\\n        maven { url = uri("https://jitpack.io") }\\n    }'
+              block = 'repositories {\n        google()\n        mavenCentral()\n        maven { url = uri("https://jitpack.io") }\n    }'
           else:
-              block = 'repositories {\\n        google()\\n        mavenCentral()\\n        maven { url "https://jitpack.io" }\\n    }'
+              block = 'repositories {\n        google()\n        mavenCentral()\n        maven { url "https://jitpack.io" }\n    }'
 
           dependency, count = re.subn(pattern, block, dependency, count=1)
           if count != 1:
