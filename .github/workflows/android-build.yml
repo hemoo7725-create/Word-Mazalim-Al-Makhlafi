@@ -42,6 +42,38 @@ jobs:
           unzip -o Word-Mazalim-Download.zip
           test -d WordAlMakhlafi_New
 
+      - name: Add PDFBox Android dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("WordAlMakhlafi_New")
+          candidates = [
+              p for p in root.rglob("build.gradle.kts")
+              if p.parent.name == "app"
+          ] + [
+              p for p in root.rglob("build.gradle")
+              if p.parent.name == "app"
+          ]
+          if len(candidates) != 1:
+              raise SystemExit(f"Expected exactly one app Gradle file, found: {candidates}")
+
+          gradle_file = candidates[0]
+          source = gradle_file.read_text()
+          coordinate = "com.tom-roush:pdfbox-android:2.0.27.0"
+          if coordinate not in source:
+              if gradle_file.suffix == ".kts":
+                  declaration = '\\n\\ndependencies {\\n    implementation("' + coordinate + '")\\n}\\n'
+              else:
+                  declaration = "\\n\\ndependencies {\\n    implementation '" + coordinate + "'\\n}\\n"
+              gradle_file.write_text(source.rstrip() + declaration)
+
+          verify = gradle_file.read_text()
+          if verify.count(coordinate) != 1:
+              raise SystemExit(f"PDFBox dependency verification failed in {gradle_file}")
+          print(f"Verified PDFBox Android dependency in {gradle_file}")
+          PY
+
       - name: Add JitPack repository for Tesseract OCR
         run: |
           python3 - <<'PY'
