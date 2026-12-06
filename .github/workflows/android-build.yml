@@ -66,11 +66,12 @@ jobs:
                       pos = marker.end()
                       source = source[:pos] + '\n    repositories { maven { url = uri("https://jitpack.io") } }' + source[pos:]
               else:
-                  block = '\ndependencyResolutionManagement { repositories { maven { url = uri("https://jitpack.io") } } }\n'
-                  source += block
+                  block = '\ndependencyResolutionManagement {\n    repositories {\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n'
+                  source = source.rstrip() + block
               settings.write_text(source)
 
           print("Configured JitPack in dependency repositories:", settings)
+          print(settings.read_text())
           PY
 
       - name: Build debug APK
