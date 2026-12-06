@@ -64,7 +64,7 @@ jobs:
           def block_bounds(text, keyword, start=0, limit=None):
               if limit is None:
                   limit = len(text)
-              match = re.search(r"\\b" + re.escape(keyword) + r"\\s*\\{", text[start:limit])
+              match = re.search(r"\b" + re.escape(keyword) + r"\s*\{", text[start:limit])
               if not match:
                   return None
               open_pos = start + match.end() - 1
@@ -76,14 +76,15 @@ jobs:
                   ch = text[i]
                   nxt = text[i:i+2]
                   if state == "line_comment":
-                      if ch == "\\n":
+                      if ch == "
+":
                           state = "code"
                   elif state == "block_comment":
                       if nxt == "*/":
                           state = "code"
                           i += 1
                   elif state == "string":
-                      if ch == "\\\\":
+                      if ch == "\\":
                           i += 1
                       elif ch == quote:
                           state = "code"
@@ -133,11 +134,14 @@ jobs:
           # Rebuild this one block with explicit line boundaries. This handles both
           # inline and multiline repositories blocks without joining DSL statements.
           body_lines = [line.rstrip() for line in existing_body.splitlines() if line.strip()]
-          body = "\\n".join("        " + line.strip() for line in body_lines)
+          body = "
+".join("        " + line.strip() for line in body_lines)
           if body:
-              body += "\\n"
+              body += "
+"
           body += "        " + jitpack
-          rebuilt = "\\n" + body + "\\n    "
+          rebuilt = "
+" + body + "\\n    "
           source = source[:repos_open + 1] + rebuilt + source[repos_close:]
           settings.write_text(source)
 
