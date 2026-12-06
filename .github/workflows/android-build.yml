@@ -56,14 +56,15 @@ jobs:
           source = settings.read_text()
           is_kotlin = settings.suffix == ".kts"
 
-          # Remove only stale JitPack declarations from earlier workflow attempts.
-          lines = [line for line in source.splitlines(keepends=True) if "jitpack.io" not in line]
-          source = "".join(lines)
+          # Keep the original repositories block intact, even when it is written on one line.
+          # Remove only an existing standalone JitPack declaration, never its whole line.
+          source = source.replace('maven { url = uri("https://jitpack.io") }', "")
+          source = source.replace('maven { url "https://jitpack.io" }', "")
 
           def block_bounds(text, keyword, start=0, limit=None):
               if limit is None:
                   limit = len(text)
-              match = re.search(r"\b" + re.escape(keyword) + r"\s*\{", text[start:limit])
+              match = re.search(r"\\b" + re.escape(keyword) + r"\\s*\\{", text[start:limit])
               if not match:
                   return None
               open_pos = start + match.end() - 1
@@ -75,14 +76,14 @@ jobs:
                   ch = text[i]
                   nxt = text[i:i+2]
                   if state == "line_comment":
-                      if ch == "\n":
+                      if ch == "\\n":
                           state = "code"
                   elif state == "block_comment":
                       if nxt == "*/":
                           state = "code"
                           i += 1
                   elif state == "string":
-                      if ch == "\\":
+                      if ch == "\\\\":
                           i += 1
                       elif ch == quote:
                           state = "code"
@@ -123,14 +124,21 @@ jobs:
               raise SystemExit(f"repositories block not found inside dependencyResolutionManagement in {settings}. Actual file:\\n{source}")
 
           repos_open, repos_close = repos
-          base_indent = "    "
-          entry_indent = base_indent + "    "
+          existing_body = source[repos_open + 1:repos_close].strip()
           if is_kotlin:
-              entry = entry_indent + 'maven { url = uri("https://jitpack.io") }\n'
+              jitpack = 'maven { url = uri("https://jitpack.io") }'
           else:
-              entry = entry_indent + 'maven { url "https://jitpack.io" }' + chr(10)
+              jitpack = 'maven { url "https://jitpack.io" }'
 
-          source = source[:repos_close] + entry + source[repos_close:]
+          # Rebuild this one block with explicit line boundaries. This handles both
+          # inline and multiline repositories blocks without joining DSL statements.
+          body_lines = [line.rstrip() for line in existing_body.splitlines() if line.strip()]
+          body = "\\n".join("        " + line.strip() for line in body_lines)
+          if body:
+              body += "\\n"
+          body += "        " + jitpack
+          rebuilt = "\\n" + body + "\\n    "
+          source = source[:repos_open + 1] + rebuilt + source[repos_close:]
           settings.write_text(source)
 
           # Verify the declaration is inside the intended block and appears exactly once.
