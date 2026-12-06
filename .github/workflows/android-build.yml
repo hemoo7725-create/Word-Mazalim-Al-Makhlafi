@@ -75,6 +75,49 @@ jobs:
           print(f"Verified PDFBox Android dependency in {gradle_file}")
           PY
 
+      - name: Correct PDFBox Android package imports
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          root = Path("WordAlMakhlafi_New")
+          source_roots = [p for p in (root / "app" / "src").glob("*") if p.is_dir()]
+          files = []
+          for source_root in source_roots:
+              files.extend(p for p in source_root.rglob("*") if p.is_file() and p.suffix in (".kt", ".java"))
+
+          if not files:
+              raise SystemExit("PDFBox import repair: no Kotlin/Java source files found")
+
+          old = "org.apache.pdfbox"
+          new = "com.tom_roush.pdfbox"
+          changed = []
+          for path in files:
+              text = path.read_text()
+              if old in text:
+                  path.write_text(text.replace(old, new))
+                  changed.append(str(path))
+
+          remaining = [str(path) for path in files if old in path.read_text()]
+          if remaining:
+              raise SystemExit(f"PDFBox import repair verification failed; old package remains in: {remaining}")
+
+          main_activity = root / "app/src/main/java/com/almakhlafi/word/MainActivity.kt"
+          if not main_activity.is_file():
+              raise SystemExit(f"Expected source file missing: {main_activity}")
+          content = main_activity.read_text()
+          required = [
+              "com.tom_roush.pdfbox.android.PDFBoxResourceLoader",
+              "com.tom_roush.pdfbox.pdmodel.PDDocument",
+              "com.tom_roush.pdfbox.text.PDFTextStripper",
+              "com.tom_roush.pdfbox.text.TextPosition",
+          ]
+          missing = [item for item in required if item not in content]
+          if missing:
+              raise SystemExit(f"PDFBox import verification failed; missing expected imports: {missing}")
+          print(f"Verified PDFBox Android package imports; changed {len(changed)} file(s): {changed}")
+          PY
+
       - name: Add JitPack repository for Tesseract OCR
         run: |
           python3 - <<'PY'
