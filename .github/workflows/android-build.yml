@@ -127,7 +127,7 @@ jobs:
           base_indent = indent_match.group(1) if indent_match else "    "
           entry_indent = base_indent + "    "
           if is_kotlin:
-              entry = entry_indent + 'maven { url = uri("https://jitpack.io") }\\n'
+              entry = entry_indent + 'maven { url = uri("https://jitpack.io") }\n'
           else:
               entry = entry_indent + 'maven { url "https://jitpack.io" }\\n'
 
