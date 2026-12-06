@@ -82,7 +82,7 @@ jobs:
                           state = "code"
                           i += 1
                   elif state == "string":
-                      if ch == "\\\":
+                      if ch == "\\":
                           i += 1
                       elif ch == quote:
                           state = "code"
